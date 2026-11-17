@@ -8,6 +8,7 @@ Omarchy plugin; this folder is a separate Rust workspace.
 - `apps/macos`: the macOS app (AppKit through objc2), for Macs without a
   notch (#18). A first slice: the silhouette, the springs and the time.
   `cargo run -p island-macos`; right click on the island to quit.
+  `apps/macos/bundle.sh` builds it into `/Applications/Island.app`.
 
 Plan and progress: #64.
 
