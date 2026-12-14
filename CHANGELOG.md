@@ -48,6 +48,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Omarchy 4.6: the bar widget no longer raises `TypeError:
+  setCenterHoverRevealSuppressed is not a function` when plugins reload.
+  Omarchy 4.6 removed that bar API and has no replacement, so hovering the
+  bar's center reveals its inactive indicators again there. (#168)
 - Choice controls wrap within the settings page. Media transitions are
   shorter and media/spring animations respect reduced motion. (#81)
 - Settings: a row whose control is too wide (Closed island, with six

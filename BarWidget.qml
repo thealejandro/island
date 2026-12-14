@@ -11,7 +11,10 @@ import "IslandGeometry.js" as IslandGeometry
 // - The bar API: while the island carries the quick toggles, hovering the
 //   bar's center no longer reveals Omarchy's inactive indicators, so the bar
 //   keeps just the ones that are on. Omarchy's clock and weather panels clear
-//   the flag when they close, so it's put back whenever that happens.
+//   the flag when they close, so it's put back whenever that happens. Omarchy
+//   4.6 removed that API and offers nothing in its place (the indicators
+//   reveal themselves on hover, inside their own widget), so there it does
+//   nothing; every call is guarded with typeof.
 // - Telling the island where to hang from: it finds Omarchy's clock on its
 //   own bar (or uses its own spot) and reports that to the service, so the
 //   island opens over the clock wherever the clock and the bar are.
@@ -188,7 +191,8 @@ BarWidget {
   Component.onCompleted: { apply(); connect() }
   Component.onDestruction: {
     if (service && typeof service.setSideZones === "function") service.setSideZones(screenName(), [])
-    if (suppress && bar) bar.setCenterHoverRevealSuppressed(false)
+    if (suppress && bar && typeof bar.setCenterHoverRevealSuppressed === "function")
+      bar.setCenterHoverRevealSuppressed(false)
     if (service) service.unregisterWidget(root)
   }
 
