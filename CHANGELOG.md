@@ -48,10 +48,15 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Omarchy 4.6.1: with `toggles: island` the bar's inactive indicators no
+  longer unfold when you hover it. 4.6 removed the bar API the island used
+  for that, so it now finds the indicators widget and puts its reveal flag
+  back down as it goes up. `alwaysShow` and the tray are respected, and
+  `toggles: both` or `bar`, or disabling the island, give Omarchy's behavior
+  back with no restart.
 - Omarchy 4.6: the bar widget no longer raises `TypeError:
   setCenterHoverRevealSuppressed is not a function` when plugins reload.
-  Omarchy 4.6 removed that bar API and has no replacement, so hovering the
-  bar's center reveals its inactive indicators again there. (#168)
+  Omarchy 4.6 removed that bar API. (#168)
 - Choice controls wrap within the settings page. Media transitions are
   shorter and media/spring animations respect reduced motion. (#81)
 - Settings: a row whose control is too wide (Closed island, with six

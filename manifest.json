@@ -16,7 +16,7 @@
   },
   "barWidget": {
     "displayName": "Island",
-    "description": "Lets the island hang from the clock and hides Omarchy inactive indicators while the island carries them",
+    "description": "Lets the island hang from the clock and keeps Omarchy inactive indicators folded (also on 4.6) while the island carries them",
     "category": "System",
     "allowMultiple": false,
     "defaults": {
