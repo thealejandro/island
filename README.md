@@ -262,7 +262,7 @@ the island's own keys and nothing else.
 | `openWidth` | 420–960, step 10 | `560` | Width of the open island |
 | `blur` | `true`, `false` | `true` | Blur behind the island with a glassy bar |
 | `clock` | `true`, `false` | `true` | Open by hovering the clock (`false`: only the edge strip) |
-| `clockClick` | `pin`, `calendar`, `omarchy` | `calendar` | Clock click: pin the island, open it on the calendar, or Omarchy's calendar |
+| `clockClick` | `pin`, `calendar`, `notifications`, `omarchy` | `calendar` | Clicking the date or clock pins Island or opens the calendar, notification list or Omarchy panel. Notifications falls back to Calendar when Island notifications are off. |
 | `barClicks` | `true`, `false` | `true` | A click on the bar's world clock or weather opens the World page |
 | `anchor` | `clock`, `widget`, `center` | `clock` | Hang from Omarchy's clock, from the island's own spot on the bar, or the bar's center |
 | `clockWidth` | 60–400 | `120` | Hover zone when the clock can't be found |
@@ -320,6 +320,27 @@ To go back: `omarchy bar set thealejandro.island osd false` and
 `battery: false` silences the charging and low-battery peeks. Desktops
 without a battery never show them.
 
+### Floating Island and status indicators
+
+In Settings → Look, **Floating island** adds a gap and rounds all corners of the existing island. **Status indicators** replaces the closed notch on horizontal bars. Both start off. To try them together, run
+
+```sh
+omarchy bar set thealejandro.island floating true --json
+omarchy bar set thealejandro.island statusStrip true --json
+```
+
+Edit **Indicator order** and press Enter. Move or remove any word in
+`wifi speed bluetooth clock alerts volume caps battery`. The clock follows the 12/24-hour setting.
+The strip uses Quickshell Networking, Bluetooth, PipeWire and UPower.
+While closed, it reads local download counters every 1.5 seconds and the first keyboard Caps Lock LED every 750 ms when selected. Speed uses connected Wi-Fi first, then Ethernet. Active mode shows transfers from 1 KiB/s. Hover mode keeps sampling for an immediate reading and shows it only over the indicator row.
+
+Bluetooth shows a radio icon when enabled and a connected icon when a device is linked.
+With Island notifications enabled, click the bell to open the grouped notification list and history, even with no unread items. Silence toggles Omarchy’s Do Not Disturb mode. A crossed bell indicates that it is active. Silenced alerts remain in the list.
+
+Choose the bar colour, black or glass for the strip. Fullscreen peeks can be limited to urgent notifications and low battery, or hidden, on the focused fullscreen display. The compositor controls layer visibility.
+
+With Island notifications enabled, choose the normal preview, an icon or the app name. Custom mode shows names except for a comma-separated list of exact app names that show only an icon. This changes the glance only. Hovering opens the normal notification list.
+
 ## Notifications
 
 Off by default. With `notifications: island` the island is your
@@ -354,7 +375,12 @@ notification server:
   do-not-disturb as Omarchy's (it's kept in Omarchy's own
   `~/.local/state/omarchy/notifications/quiet.json`), so the bar indicator
   and the dock toggle agree.
-- **Earlier** lists closed notifications from the last 24 hours (at most
+- The list scrolls below the controls. Each group is ordered by its latest
+  activity. When you leave the list, cards that were at least half visible
+  after scrolling settled count as read. Folded and offscreen cards keep
+  their unread state. **Mark read** covers the entire list.
+- The × on a card removes it immediately. Expired and sender-closed alerts remain in history.
+- **Earlier** labels closed notifications from the last 24 hours (at most
   `notifyHistoryLimit`), kept in
   `~/.local/state/omarchy/island/notifications.json`, readable only by you.
   Pictures sent over the bus and buttons aren't kept. **Clear history**

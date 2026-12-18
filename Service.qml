@@ -67,8 +67,7 @@ Item {
   // disabled first (omarchy plugin disable omarchy.osd).
   readonly property bool osdEnabled: cfg.osd
   readonly property bool batteryEnabled: cfg.battery
-  // Left click on the clock: "pin" the island, open it on the "calendar"
-  // page, or leave it to "omarchy"'s own calendar panel.
+  // Click the date to pin Island, open a page or forward to the native clock.
   readonly property string clockClick: cfg.clockClick
   // What the island hangs from: Omarchy's "clock", its own bar "widget", or
   // the "center" of the bar.
@@ -296,7 +295,7 @@ Item {
   readonly property bool glassy: barLook === "glassy"
 
   // The only Hyprland call the island makes; off with "blur": false.
-  readonly property bool wantsBlur: glassy && cfg.blur
+  readonly property bool wantsBlur: cfg.blur && (glassy || (cfg.statusStrip && cfg.statusSurface === "glass"))
   property bool _blurApplied: false
   function syncBlur() {
     if (!wantsBlur && !_blurApplied) return
@@ -432,13 +431,12 @@ Item {
   }
 
   // Left click on the clock. Right and middle stay with Omarchy's clock.
-  // Returns false when the click went to Omarchy's own panel, so the
-  // window can let go of its hover.
   function clockClicked() {
     if (clockClick === "omarchy" && isOnBar("omarchy.clock")) {
       Quickshell.execDetached(["omarchy-shell", "omarchy.clock", "toggle"])
       return false
     }
+    if (clockClick === "notifications") return openOn(notificationsEnabled ? "notifications" : "calendar")
     if (clockClick === "calendar") return openOn("calendar")
     pinned = !pinned
     return true
@@ -604,7 +602,9 @@ Item {
   // Third-party plugins can't reach Omarchy's services directly; everything
   // goes through the same IPC and commands the indicators use.
   property bool nightLight: false
-  property bool doNotDisturb: false
+  // The live server owns DND. A delayed toggleState reply must not undo a press.
+  property bool externalDnd: false
+  readonly property bool doNotDisturb: notify ? notify.doNotDisturb : externalDnd
   property bool stayAwake: false
   property bool recording: false
   property int reminderCount: 0
@@ -613,7 +613,7 @@ Item {
   function toggleNightLight() { runToggle(["omarchy-shell", "nightlight", "toggle"]) }
   function toggleDoNotDisturb() {
     // The island's own server answers directly instead of over IPC.
-    if (notify) { doNotDisturb = notify.setDnd(!notify.doNotDisturb); return }
+    if (notify) { notify.setDnd(!notify.doNotDisturb); return }
     runToggle(["omarchy-shell", "notifications", "toggleDnd"])
   }
   function toggleStayAwake() { runToggle(["omarchy-shell", "idle", "toggle"]) }
@@ -648,7 +648,7 @@ Item {
         var lines = text.split("\n")
         function json(i) { try { return JSON.parse(lines[i]) } catch (e) { return {} } }
         root.nightLight = json(0).enabled === true
-        root.doNotDisturb = String(lines[1]).trim() === "on"
+        root.externalDnd = String(lines[1]).trim() === "on"
         root.stayAwake = json(2).stayAwake === true
         root.recording = Number(lines[3]) > 0
         root.reminderCount = Number(json(4).count || 0)
@@ -779,7 +779,7 @@ Item {
     zoneProbeRun.running = true
   }
   onWorldCitiesChanged: probeZones()
-  onIsOpenChanged: { if (isOpen) { worldNow = Date.now(); probeZones() }; markSeen(); refreshIconsForSettings() }
+  onIsOpenChanged: { if (isOpen) { worldNow = Date.now(); probeZones() }; refreshIconsForSettings() }
 
   Process {
     id: zoneProbeRun
@@ -1146,13 +1146,12 @@ Item {
   Connections {
     target: root.notify
     ignoreUnknownSignals: true
-    function onDoNotDisturbChanged() { root.doNotDisturb = root.notify.doNotDisturb }
+    function onDoNotDisturbChanged() {
+      Quickshell.execDetached(["omarchy-shell", "-q", "omarchy.indicators", "refresh"])
+    }
   }
 
-  // The notifications page counts as read once it's on screen.
-  function markSeen() { if (notify && isOpen && page === "notifications") notify.markAllRead() }
   onPageChanged: {
-    markSeen()
     // Another page ends the keyboard mode, which only walks notifications.
     if (keyboardMode && page !== "notifications") stopKeyboard(false)
     refreshIconsForSettings()
@@ -1227,7 +1226,7 @@ Item {
     function toggleDnd(): string { root.toggleDoNotDisturb(); return isDnd() }
     function setDnd(value: string): string {
       var v = String(value || "").toLowerCase()
-      if (root.notify) root.doNotDisturb = root.notify.setDnd(v === "true" || v === "1" || v === "on" || v === "yes")
+      if (root.notify) root.notify.setDnd(v === "true" || v === "1" || v === "on" || v === "yes")
       return isDnd()
     }
     function act(): string { return root.notify && root.notify.actOnNewest() ? "ok" : "none" }

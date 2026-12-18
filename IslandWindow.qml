@@ -34,6 +34,8 @@ PanelWindow {
   // The island's look, shared by the open body and the closed notch. Same
   // tint as the bar where they meet: Omarchy's glassy bar draws its background
   // at 35% at most and lets Hyprland blur the rest.
+  readonly property color surface: !compact || island.cfg.statusSurface === "bar" ? shellFillEnd
+    : island.cfg.statusSurface === "black" ? "black" : Qt.rgba(shellBg.r, shellBg.g, shellBg.b, 0.58)
   readonly property color shellBg: Commons.Color.bar.background
   readonly property color shellFill: island.glassy ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, Math.min(shellBg.a, 0.35)) : shellBg
   readonly property color shellFillEnd: island.glassy ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, Math.min(shellBg.a, 0.88)) : shellBg
@@ -54,7 +56,7 @@ PanelWindow {
 
   // Hot zones: throwing the pointer at the screen edge over the clock (the
   // notch gesture), resting it on the clock, or just past the bar.
-  readonly property bool hotZones: island.hoverOpen && !island.barHidden
+  readonly property bool hotZones: island.hoverOpen && !island.barHidden && !inFullscreen
   readonly property int edgeThickness: 2
   readonly property int stripDepth: Math.max(Style.space(8), notchDepth + Style.space(2))
   readonly property int stripLength: Style.space(320)
@@ -70,13 +72,21 @@ PanelWindow {
   // leave event, so a hover that was open would stay stuck open.
   onEdgeChanged: { enterTimer.stop(); leaveTimer.stop(); hovered = false }
   readonly property bool expanded: hovered || island.pinned
-  readonly property bool peeking: !expanded && island.peeking
+  readonly property int gap: island.cfg.floating ? Style.space(7) : 0
+  readonly property var focused: island.cfg.statusFullscreen === "all" ? null : ToplevelManager.activeToplevel
+  readonly property bool inFullscreen: !!focused && focused.fullscreen && focused.screens.includes(screen)
+  readonly property bool urgentPeek: (island.peekReason === "notification" && island.notify?.current?.urgency === 2)
+    || (island.peekReason === "battery" && island.batteryNote === "batteryLow")
+  readonly property bool peeking: !expanded && island.peeking && (!inFullscreen
+    || (island.cfg.statusFullscreen === "critical" && urgentPeek))
+  readonly property bool hasStrip: island.cfg.statusStrip && !vertical && !island.barHidden && !inFullscreen
+  readonly property bool compact: hasStrip && mode === "closed" && statusLoader.implicitWidth > 0
   readonly property string mode: expanded ? "open" : (peeking ? "peek" : "closed")
 
   // Closed island: a sliver of the bar under the clock (the notch), and with
   // idleNotch "hour", "day" or "battery" a thin thread that fills with it, and
   // "icon" a small icon (a plain notch when it can't be drawn).
-  readonly property string idleLook: IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
+  readonly property string idleLook: compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
     island.hasBattery, island.iconAvailable && !notchIcon.failed)
   readonly property bool notchShown: idleLook !== "none"
   onIconLookChanged: if (!iconLook) notchIcon.reset()
@@ -86,7 +96,7 @@ PanelWindow {
   readonly property int notchLength: Math.max(iconLook ? Style.space(32) : Style.space(28),
     Math.min(Style.space(64), Math.round(clockLength) - 2 * notchEar))
   // The dots hang from the notch when it is there.
-  readonly property int dotsFrom: barSize + Style.space(3) + (notchShown ? notchDepth : 0)
+  readonly property int dotsFrom: barSize + gap + Style.space(3) + (compact ? targetHeight : 0) + (notchShown ? notchDepth : 0)
   property string previousMode: "closed"
   onModeChanged: {
     var was = previousMode
@@ -132,9 +142,9 @@ PanelWindow {
   readonly property Item peekView: peekLoader.item
 
   readonly property Item activeView: mode === "open" ? openView : (mode === "peek" ? peekView : null)
-  readonly property real targetWidth: !activeView ? 0
+  readonly property real targetWidth: compact ? Math.min(openWidth, statusLoader.implicitWidth + Style.space(32)) : !activeView ? 0
     : (mode === "open" ? openWidth : Math.min(openWidth, activeView.implicitWidth + 2 * Style.spacing.xxl))
-  readonly property real targetHeight: !activeView ? 0
+  readonly property real targetHeight: compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
     : Math.min(vertical ? height - Style.space(40) : maxDepth,
       activeView.implicitHeight + 2 * (mode === "open" ? pad : Style.spacing.lg))
   readonly property real targetAlong: vertical ? targetHeight : targetWidth
@@ -147,7 +157,7 @@ PanelWindow {
   property real bodyCenter: wantedCenter
   Behavior on bodyCenter {
     enabled: win.island.animate
-    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+    NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic }
   }
 
   function place(alongStart, alongLen, acrossFrom, acrossLen) {
@@ -160,8 +170,8 @@ PanelWindow {
     left: win.edge === "left" || !win.vertical
     right: win.edge === "right" || !win.vertical
   }
-  implicitHeight: vertical ? 0 : barSize + maxDepth
-  implicitWidth: vertical ? barSize + maxDepth : 0
+  implicitHeight: vertical ? 0 : barSize + gap + maxDepth
+  implicitWidth: vertical ? barSize + gap + maxDepth : 0
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.namespace: "omarchy-island"
@@ -199,17 +209,17 @@ PanelWindow {
   Item {
     id: stripZone
     readonly property real len: win.hotZones ? win.stripLength : 0
-    readonly property var r: win.place(win.clockCenter - len / 2, len, win.barSize, len > 0 ? win.stripDepth : 0)
+    readonly property var r: win.place(win.clockCenter - len / 2, len, win.barSize, len > 0 ? win.stripDepth + win.gap : 0)
     x: r.x; y: r.y; width: r.width; height: r.height
   }
 
   // Covers the clock so hovering it opens the island. Clicks that would have
   // reached the clock are handled here: left goes to the island (pin, the
-  // calendar page, or Omarchy's own panel, as set), right and middle are
+  // calendar, notifications or Omarchy panel), right and middle are
   // passed on to the clock.
   MouseArea {
     id: clockZone
-    readonly property real len: win.island.overClock && win.barSize > 0 ? win.clockLength : 0
+    readonly property real len: !win.inFullscreen && win.island.overClock && win.barSize > 0 ? win.clockLength : 0
     readonly property var r: win.place(win.clockCenter - len / 2, len, 0, len > 0 ? win.barSize : 0)
     x: r.x; y: r.y; width: r.width; height: r.height
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -220,13 +230,11 @@ PanelWindow {
       else if (mouse.button === Qt.MiddleButton)
         Quickshell.execDetached(["omarchy-menu-timezone"])
       else {
-        if (!win.island.clockClicked()) {
-          enterTimer.stop()
-          win.hovered = false
-        } else if (win.island.pinned) {
-          enterTimer.stop()
-          win.hovered = true
-        }
+        // A second tap must close even while the pointer is still over the date.
+        enterTimer.stop()
+        leaveTimer.stop()
+        win.island.clockClicked()
+        win.hovered = false
       }
     }
   }
@@ -290,9 +298,9 @@ PanelWindow {
   // Only the island itself, from the bar's inner edge inwards.
   Item {
     id: islandZone
-    readonly property bool active: win.mode !== "closed"
-    readonly property real len: active ? Math.ceil(win.targetAlong) + 2 * win.ear : 0
-    readonly property var r: win.place(win.bodyCenter - len / 2, len, win.barSize, active ? Math.ceil(win.targetAcross) : 0)
+    readonly property bool active: win.mode !== "closed" || win.compact
+    readonly property real len: active ? Math.ceil(win.targetAlong) + (win.island.cfg.floating ? 0 : 2 * win.ear) : 0
+    readonly property var r: win.place(win.bodyCenter - len / 2, len, win.barSize, active ? win.gap + Math.ceil(win.targetAcross) : 0)
     x: r.x; y: r.y; width: r.width; height: r.height
   }
 
@@ -301,12 +309,14 @@ PanelWindow {
   // reaching for a control doesn't snap it shut.
   Timer {
     id: enterTimer
-    interval: win.island.hoverDelay
+    // Only the clickable status row needs a grace period. Never delay the date.
+    interval: win.compact && stripHover.hovered
+      ? Math.max(win.island.hoverDelay, 340) : win.island.hoverDelay
     onTriggered: win.hovered = true
   }
   Timer {
     id: leaveTimer
-    interval: 300
+    interval: 155
     onTriggered: win.hovered = false
   }
 
@@ -354,7 +364,7 @@ PanelWindow {
           // Reaching for an agent's glance opens Home, where its row is.
           else if (win.island.peekReason === "agent") win.island.page = "home"
           win.hovered = true
-        } else enterTimer.restart()
+        } else if (!win.compact || win.island.hoverOpen) enterTimer.restart()
       } else {
         enterTimer.stop()
         // A text field being edited keeps the island up.
@@ -370,13 +380,23 @@ PanelWindow {
   Item {
     id: notch
     readonly property var r: win.place(win.clockCenter - win.notchLength / 2, win.notchLength,
-      win.barSize, win.notchDepth)
+      win.barSize + win.gap, win.notchDepth)
     x: r.x; y: r.y; width: r.width; height: r.height
     opacity: win.notchShown ? 1 : 0
     visible: opacity > 0
     Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: 180 } }
 
+    Rectangle {
+      anchors.fill: parent
+      visible: win.island.cfg.floating
+      radius: Math.min(width / 2, height / 2, win.radius)
+      color: win.surface
+      border.color: win.shellStroke
+      border.width: win.shellStrokeWidth
+    }
+
     IslandShape {
+      visible: !win.island.cfg.floating && bodyWidth > 0.5 && bodyHeight > 0.5
       edge: win.edge
       bodyWidth: win.notchLength
       bodyHeight: win.notchDepth
@@ -432,7 +452,7 @@ PanelWindow {
   // Unread notifications while the island is closed: a small dot just
   // past the bar, under the clock. Not part of the input region.
   Rectangle {
-    readonly property bool lit: win.mode === "closed" && win.island.cfg.notifyBadge
+    readonly property bool lit: win.mode === "closed" && !win.inFullscreen && (!win.compact || !statusLoader.item?.order.includes("alerts")) && win.island.cfg.notifyBadge
       && win.island.notificationsLive && win.island.unread > 0 && !win.island.barHidden
     readonly property int d: Style.space(6)
     readonly property var r: win.place(win.clockCenter - d / 2, d, win.dotsFrom, d)
@@ -455,7 +475,7 @@ PanelWindow {
     Rectangle {
       required property var modelData
       required property int index
-      readonly property bool lit: win.mode === "closed" && modelData.on && !win.island.barHidden
+      readonly property bool lit: win.mode === "closed" && !win.inFullscreen && modelData.on && !win.island.barHidden
       readonly property int d: Style.space(6)
       readonly property var r: win.place(win.clockCenter + Style.space(8) + index * (d + Style.space(3)), d,
         win.dotsFrom, d)
@@ -471,7 +491,7 @@ PanelWindow {
   // An AI agent needs you: a red dot just past the bar, to the left of the
   // clock (the microphone and camera dots are on its right).
   Rectangle {
-    readonly property bool lit: win.mode === "closed" && win.island.cfg.agentDot
+    readonly property bool lit: win.mode === "closed" && !win.inFullscreen && win.island.cfg.agentDot
       && win.island.agentsWaiting && !win.island.barHidden
     readonly property int d: Style.space(6)
     readonly property var r: win.place(win.clockCenter - Style.space(8) - d, d, win.dotsFrom, d)
@@ -509,20 +529,19 @@ PanelWindow {
     property real bodyHeight: win.targetHeight
     readonly property real along: Math.max(0, win.vertical ? bodyHeight : bodyWidth)
     readonly property real across: Math.max(0, win.vertical ? bodyWidth : bodyHeight)
-    readonly property var r: win.place(win.bodyCenter - Math.ceil(along) / 2, Math.ceil(along), win.barSize, Math.ceil(across))
+    readonly property var r: win.place(win.bodyCenter - Math.ceil(along) / 2, Math.ceil(along), win.barSize + win.gap, Math.ceil(across))
     x: r.x; y: r.y; width: r.width; height: r.height
 
     // Springs rather than timed curves: they keep their velocity when the
     // target changes mid-flight, so a quick in-and-out of the pointer bends
-    // the motion instead of restarting it. Opening is loose and settles with
-    // a little wobble; closing is stiffer and barely overshoots. Width is a
-    // touch softer than height so the body stretches before it widens.
+    // the motion instead of restarting it. Width leads slightly on expansion.
+    // Heavier damping on exit keeps the strip from dipping past its target.
     readonly property bool closing: win.mode === "closed"
     Behavior on bodyWidth {
       enabled: win.island.animate && Style.duration(1) > 0
       SpringAnimation {
-        spring: body.closing ? 6.5 : 3.8
-        damping: body.closing ? 0.6 : 0.36
+        spring: body.closing ? 8.0 : 6.2
+        damping: body.closing ? 0.72 : 0.50
         mass: 1
         epsilon: 0.25
       }
@@ -530,22 +549,32 @@ PanelWindow {
     Behavior on bodyHeight {
       enabled: win.island.animate && Style.duration(1) > 0
       SpringAnimation {
-        spring: body.closing ? 7.5 : 4.4
-        damping: body.closing ? 0.65 : 0.38
+        spring: body.closing ? 8.0 : 5.8
+        damping: body.closing ? 0.72 : 0.52
         mass: 1
         epsilon: 0.25
       }
     }
 
+    Rectangle {
+      anchors.fill: parent
+      visible: win.island.cfg.floating
+      radius: Math.min(width / 2, height / 2, win.radius)
+      color: win.surface
+      border.color: win.shellStroke
+      border.width: win.shellStrokeWidth
+    }
+
     IslandShape {
+      visible: !win.island.cfg.floating && bodyWidth > 0.5 && bodyHeight > 0.5
       edge: win.edge
       // A spring can dip just below zero while closing.
       bodyWidth: body.along
       bodyHeight: body.across
       radius: win.radius
       ear: win.ear
-      fillColor: win.shellFill
-      fillColorEnd: win.shellFillEnd
+      fillColor: win.compact ? win.surface : win.shellFill
+      fillColorEnd: win.surface
       fadeLength: Math.max(win.barSize, Style.space(26))
       strokeColor: win.shellStroke
       strokeWidth: win.shellStrokeWidth
@@ -553,6 +582,21 @@ PanelWindow {
 
     Item {
       id: content
+
+      Loader {
+        id: statusLoader
+        active: win.hasStrip
+        anchors.centerIn: parent
+        visible: win.compact
+        HoverHandler { id: stripHover }
+        sourceComponent: StatusStrip {
+          nearby: stripHover.hovered
+          onChosen: enterTimer.stop()
+          island: win.island
+          resting: win.mode === "closed"
+        }
+      }
+
       anchors.fill: parent
       clip: true
 
@@ -587,11 +631,11 @@ PanelWindow {
               transform: Translate {
                 x: win.edge === "left" ? -peekItem.drop : (win.edge === "right" ? peekItem.drop : 0)
                 y: win.edge === "top" ? -peekItem.drop : (win.edge === "bottom" ? peekItem.drop : 0)
-                Behavior on x { enabled: win.island.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                Behavior on y { enabled: win.island.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                Behavior on x { enabled: win.island.animate; NumberAnimation { duration: Style.duration(155); easing.type: Easing.OutCubic } }
+                Behavior on y { enabled: win.island.animate; NumberAnimation { duration: Style.duration(155); easing.type: Easing.OutCubic } }
               }
-              Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: peekItem.shown ? 220 : 140; easing.type: Easing.OutCubic } }
-              Behavior on scale { enabled: win.island.animate; NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
+              Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(peekItem.shown ? 125 : 90); easing.type: Easing.OutCubic } }
+              Behavior on scale { enabled: win.island.animate; NumberAnimation { duration: Style.duration(165); easing.type: Easing.OutCubic } }
             }
           }
         }
@@ -615,7 +659,7 @@ PanelWindow {
               shown: win.mode === "open" && (win.vertical ? body.bodyWidth : body.bodyHeight) > win.targetAcross * 0.45
               opacity: shown ? 1 : 0
               visible: opacity > 0
-              Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: openItem.shown ? 80 : 140 } }
+              Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(openItem.shown ? 80 : 90) } }
             }
           }
         }

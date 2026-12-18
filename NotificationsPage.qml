@@ -1,29 +1,26 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import qs.Commons
 import qs.Commons as Commons
 import "NotificationModel.js" as NM
 
-// Notifications: what is still open, grouped by app (by site for a browser),
-// then the earlier ones.
+// Live and retained messages share one newest-first timeline per sender.
 // Silence, mark read, close all and clear the history along the top.
 Column {
   id: root
 
   required property var island
+  required property real viewportHeight
   readonly property var notify: island.notify
   readonly property var live: notify ? notify.liveRows : []
   readonly property var earlier: notify ? notify.historyRows : []
-  readonly property var groups: NM.groupByApp(live)
+  readonly property var groups: NM.groupByApp(notify ? notify.rows : [])
   readonly property color textColor: Commons.Color.bar.text
   readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
   // Groups folded by hand; big groups start folded.
   property var folds: ({})
   property real now: Date.now()
-  // The earlier ones shown; the rest stay in the history file until they
-  // age out.
-  readonly property int earlierShown: 30
-  // The cards top to bottom, for the keyboard mode.
-  readonly property var order: NM.keyboardOrder(groups, folds, earlier, earlierShown)
+  readonly property var order: NM.keyboardOrder(groups, folds, [])
   onOrderChanged: island.keyboardOrder = order
   Component.onCompleted: island.keyboardOrder = order
 
@@ -48,6 +45,7 @@ Column {
   }
 
   Flow {
+    id: actions
     width: parent.width
     visible: !!root.notify
     spacing: Style.spacing.sm
@@ -83,7 +81,7 @@ Column {
     bottomPadding: Style.spacing.lg
     Glyph {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: "󰂚"
+      text: root.island.doNotDisturb ? "󰂛" : "󰂚"
       color: Util.alpha(Commons.Color.accent, 0.8)
       font.family: Style.font.family
       font.pixelSize: Style.font.icon + Style.space(10)
@@ -107,44 +105,64 @@ Column {
     }
   }
 
-  Repeater {
+  ListView {
+    id: list
+    visible: root.groups.length > 0
+    width: root.width
+    height: Math.max(0, root.viewportHeight - actions.height - root.spacing)
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    flickableDirection: Flickable.VerticalFlick
+    spacing: Style.spacing.lg
     model: root.groups
-    NotificationGroup {
+    Controls.ScrollBar.vertical: Controls.ScrollBar {
+      policy: list.contentHeight > list.height ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
+    }
+
+    delegate: NotificationGroup {
       required property var modelData
       island: root.island
       group: modelData
-      width: root.width
+      width: list.width - Style.space(12)
       now: root.now
       folded: NM.isFolded(root.folds, modelData)
       onFoldToggled: {
-        var next = ({})
-        for (var k in root.folds) next[k] = root.folds[k]
+        const next = Object.assign({}, root.folds)
         next[modelData.key] = !folded
         root.folds = next
       }
     }
-  }
 
-  Text {
-    visible: root.earlier.length > 0
-    topPadding: root.live.length > 0 ? Style.spacing.sm : 0
-    text: root.island.tr("nt_earlier")
-    color: root.dimColor
-    font.family: Style.font.family
-    font.pixelSize: Style.font.caption
-    font.bold: true
-    font.capitalization: Font.AllUppercase
-    font.letterSpacing: 0.6
-  }
-
-  Repeater {
-    model: root.earlier.slice(0, root.earlierShown)
-    NotificationCard {
-      required property var modelData
-      island: root.island
-      row: modelData
-      now: root.now
-      width: root.width
+    // Only account for cards actually visible after scrolling settles.
+    function collect() {
+      if (!root.notify?.reading || !visible || moving) return
+      for (const item of contentItem.children) {
+        if (item.recordVisible && item.y < contentY + height && item.y + item.height > contentY)
+          item.recordVisible(contentY - item.y, height)
+      }
     }
+    onContentYChanged: settle.restart()
+    onContentHeightChanged: settle.restart()
+    onMovementEnded: settle.restart()
+    onModelChanged: settle.restart()
+    Timer { id: settle; interval: 250; onTriggered: list.collect() }
+
+    Connections {
+      target: root.island
+      function onKeyboardKeyChanged() { Qt.callLater(list.revealSelection) }
+      function onIsOpenChanged() {
+        if (root.island.isOpen) {
+          list.positionViewAtBeginning()
+          settle.restart()
+        }
+      }
+    }
+    function revealSelection() {
+      if (!root.island.keyboardMode) return
+      const key = root.island.keyboardKey
+      const index = root.groups.findIndex(g => g.rows.some(r => r.key === key))
+      if (index >= 0 && !itemAtIndex(index)) positionViewAtIndex(index, ListView.Beginning)
+    }
+    Component.onCompleted: { settle.restart(); Qt.callLater(revealSelection) }
   }
 }

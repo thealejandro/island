@@ -38,8 +38,8 @@ Rectangle {
     if (!flick || !flick.contentItem) return
     var top = card.mapToItem(flick.contentItem, 0, 0).y - Style.spacing.lg
     var bottom = top + card.height + 2 * Style.spacing.lg
-    var maxY = Math.max(0, flick.contentHeight - flick.height)
-    if (top < flick.contentY) flick.contentY = Math.max(0, top)
+    var maxY = flick.originY + Math.max(0, flick.contentHeight - flick.height)
+    if (top < flick.contentY) flick.contentY = Math.max(flick.originY, top)
     else if (bottom > flick.contentY + flick.height) flick.contentY = Math.min(maxY, bottom - flick.height)
   }
 
@@ -88,7 +88,7 @@ Rectangle {
         width: parent.width
         elide: Text.ElideRight
         textFormat: Text.PlainText
-        text: (card.showApp && NM.senderLabel(card.row) ? NM.senderLabel(card.row) + "  ·  " : "") + card.when()
+        text: (card.showApp && NM.senderLabel(card.row) ? NM.senderLabel(card.row) + "  ·  " : "") + (card.row.live ? "" : card.island.tr("nt_earlier") + "  ·  ") + card.when()
         color: card.dimColor
         font.family: Style.font.family
         font.pixelSize: Style.font.caption

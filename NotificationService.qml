@@ -84,8 +84,7 @@ Item {
   }
 
   function arrive(row) {
-    var seen = island.isOpen && island.page === "notifications"
-    if (seen) row.read = true
+    delete seen[row.key]
     var next = [row]
     for (var i = 0; i < rows.length; i++) if (rows[i].key !== row.key) next.push(rows[i])
     setRows(next)
@@ -138,16 +137,16 @@ Item {
     setRows(next)
   }
 
-  // The sender's object is gone (it closed it, we dismissed it, or it
-  // expired): the row stays as history, without anything that needed it.
+  // Keep expired or sender-closed rows unless the user removed them.
   function closedByServer(key) {
     if (!refs[key]) return
     delete refs[key]
+    queue = queue.filter(k => k !== key)
+    if (current && current.key === key && island.peekReason === "notification") island.peeking = false
     var r = rowFor(key)
     if (!r) return
     patch(key, { live: false, actions: [], hasDefault: false, execArgv: null, reply: false,
       image: r.image.indexOf("image://qsimage/") === 0 ? "" : r.image })
-    if (current && current.key === key && island.peekReason === "notification") island.peeking = false
   }
 
   function release(key, how) {
@@ -163,13 +162,13 @@ Item {
 
   // ---------------------------------------------------------------- actions
 
-  // Dismissing a live notification keeps it, read, under "Earlier"; a row
-  // that is already history goes for good.
+  // Remove before dismissing: the sender can signal closed synchronously.
   function dismiss(key) {
-    var r = rowFor(key)
+    const r = rowFor(key)
     if (!r) return false
-    if (r.live) { patch(key, { read: true }); return release(key, "dismiss") }
-    setRows(rows.filter(function(x) { return x.key !== key }))
+    delete seen[key]
+    setRows(rows.filter(row => row.key !== key))
+    if (r.live) release(key, "dismiss")
     return true
   }
   function dismissAll() {
@@ -187,6 +186,18 @@ Item {
     return keys.length
   }
   function clearHistory() { setRows(liveRows) }
+  // Batch read receipts when leaving the list. Replacing the rows during a
+  // scroll would rebuild the delegates and interrupt inline replies.
+  property var seen: ({})
+  function finishReading() {
+    const keys = seen
+    seen = ({})
+    if (!Object.keys(keys).length) return
+    setRows(rows.map(r => !r.read && keys[r.key] ? Object.assign({}, r, { read: true }) : r))
+  }
+  readonly property bool reading: island.isOpen && island.page === "notifications"
+  onReadingChanged: if (!reading) finishReading()
+
   function markAllRead() {
     if (unread === 0) return
     setRows(rows.map(function(r) { return r.read ? r : Object.assign({}, r, { read: true }) }))
@@ -311,8 +322,22 @@ Item {
 
   // ---------------------------------------------------------------- glance
 
+  // Keep silenced notifications in the list, including those already queued.
+  onDoNotDisturbChanged: {
+    if (!doNotDisturb) return
+    queue = queue.filter(key => NM.bypassesQuiet(rowFor(key)))
+    if (current && !NM.bypassesQuiet(current) && island.peekReason === "notification")
+      island.peeking = false
+  }
+
   function enqueue(row) {
     // Several from one app (or site) in a row read as one glance with a count.
+    if (current && current.key === row.key && island.peekReason === "notification") {
+      current = row
+      island.peek("notification", NM.peekFor(row, cfg.notifyPeekDuration))
+      return
+    }
+    queue = queue.filter(key => key !== row.key)
     if (current && NM.groupKey(current) === NM.groupKey(row) &&row.time - current.time < 3000 && island.peekReason === "notification") {
       burst++
       current = row
@@ -327,7 +352,7 @@ Item {
       var key = queue[0]
       queue = queue.slice(1)
       var r = rowFor(key)
-      if (!r || r.read) continue
+      if (!r || !r.live || r.read || (doNotDisturb && !NM.bypassesQuiet(r))) continue
       current = r
       burst = 0
       island.peek("notification", NM.peekFor(r, cfg.notifyPeekDuration))
@@ -417,7 +442,8 @@ Item {
     onExited: storeFile.setText(body)
   }
   function flush() {
-    if (!cfg.notifyHistory || storeMaker.running) return
+    if (!cfg.notifyHistory) return
+    if (storeMaker.running) { saveTimer.restart(); return }
     storeMaker.body = NM.serialise(rows)
     storeMaker.running = true
   }
@@ -454,6 +480,7 @@ Item {
 
   // Live ones can't outlive the server; they go to history unread.
   Component.onDestruction: {
+    finishReading()
     saveTimer.stop()
     var keys = Object.keys(refs)
     for (var i = 0; i < keys.length; i++) { try { refs[keys[i]].tracked = false } catch (e) { } }

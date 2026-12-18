@@ -278,7 +278,7 @@ quita solo las claves propias de la isla.
 | `openWidth` | 420–960, paso 10 | `560` | Ancho de la isla abierta |
 | `blur` | `true`, `false` | `true` | Desenfoque detrás de la isla con la barra de cristal |
 | `clock` | `true`, `false` | `true` | Abrir al pasar sobre el reloj (`false`: solo la franja del borde) |
-| `clockClick` | `pin`, `calendar`, `omarchy` | `calendar` | Clic en el reloj: fijar la isla, abrirla en el calendario o el calendario de Omarchy |
+| `clockClick` | `pin`, `calendar`, `notifications`, `omarchy` | `calendar` | Pulsar la fecha o el reloj fija la isla o abre el calendario, las notificaciones o el panel de Omarchy. Si la isla no gestiona las notificaciones, se abre el calendario. |
 | `barClicks` | `true`, `false` | `true` | Un clic en la hora mundial o el clima de la barra abre la página Mundo |
 | `anchor` | `clock`, `widget`, `center` | `clock` | Colgar del reloj de Omarchy, del sitio de la isla en la barra o del centro |
 | `clockWidth` | 60–400 | `120` | Zona de hover si no se encuentra el reloj |
@@ -337,6 +337,14 @@ Para volver: `omarchy bar set thealejandro.island osd false` y
 `battery: false` silencia los vistazos de carga y batería baja. En equipos
 sin batería nunca aparecen.
 
+### Isla flotante e indicadores
+
+En Ajustes, activa **Isla flotante** para separar la isla de la barra y redondear las esquinas. **Indicadores de estado** sustituye la muesca cerrada en barras horizontales. Ambas opciones están desactivadas inicialmente.
+
+En **Orden de indicadores**, mueve o quita palabras de `wifi speed bluetooth clock alerts volume caps battery` y pulsa Intro. La velocidad de descarga se lee cada 1,5 segundos y el primer LED de bloqueo de mayúsculas cada 750 ms mientras la isla está cerrada. Se usa Wi-Fi antes que Ethernet.
+
+Con las notificaciones de la isla activadas, el modo personalizado muestra solo el icono para las aplicaciones de la lista separada por comas y el nombre para las demás. Al abrir la isla se conserva la lista completa.
+
 ## Notificaciones
 
 Desactivado por defecto. Con `notifications: island` la isla es tu
@@ -372,7 +380,10 @@ servidor de notificaciones:
   **Silencio** es el mismo «no molestar» de Omarchy (se guarda en el
   propio `~/.local/state/omarchy/notifications/quiet.json` de Omarchy), así
   que el indicador de la barra y el toggle del dock coinciden.
-- **Anteriores** lista las notificaciones cerradas de las últimas 24 horas
+- La lista se desplaza bajo los controles y ordena los grupos por actividad
+  reciente. Al salir solo se marcan como leídas las tarjetas visibles al
+  menos a la mitad tras detenerse. Las ocultas conservan su estado.
+- **Anteriores** identifica las notificaciones cerradas de las últimas 24 horas
   (como mucho `notifyHistoryLimit`), guardadas en
   `~/.local/state/omarchy/island/notifications.json`, legible solo por ti.
   No se guardan las imágenes enviadas por el bus ni los botones.
