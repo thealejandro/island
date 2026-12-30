@@ -109,8 +109,8 @@ as it was.
     weather widget (or by IP), from wttr.in. Click it for Omarchy's forecast.
   - Hover a button to see its name.
 - **No duplicate toggles**: with the island on the bar (see below), hovering
-  the bar's center no longer reveals Omarchy's inactive indicators; the bar
-  keeps only the ones that are on. Configurable.
+  the bar no longer reveals Omarchy's inactive indicators; the bar keeps
+  only the ones that are on. Works on Omarchy 4.6 too. Configurable.
 - **English, Spanish and Portuguese**: follows `LANG`, or set it in `shell.json`.
 - **Theme-aware**: follows `omarchy theme set` live: colors, font and accent.
   The island keeps rounded corners with concave "ears" that melt into the
@@ -300,7 +300,9 @@ the island's own keys and nothing else.
 
 `toggles` decides where Omarchy's quick toggles live:
 
-- `island`: in the island; the bar shows only the indicators that are on.
+- `island`: in the island; the bar shows only the indicators that are on
+  (hovering never unfolds the inactive ones; `alwaysShow` and an indicators
+  widget in the tray are respected).
 - `both`: in the island, and the bar still reveals all of them when you hover
   its center (Omarchy's own behavior).
 - `bar`: only on the bar; the island's dock keeps the actions and weather.
@@ -677,6 +679,11 @@ instead of assuming it:
   (`anchor: widget` behavior) or the center.
 - Settings are saved with the plugin API's `updateEntryInline`, or with
   `omarchy bar set` when that's missing.
+- Keeping the bar's inactive indicators folded uses the bar API before
+  Omarchy 4.6. From 4.6 the island finds the indicators widget and puts its
+  `hoverRevealHeld` flag down as it goes up; if that widget changes, the
+  indicators just unfold on hover again. Nothing persists: turn the island
+  off, or set `toggles` to `both` or `bar`, and Omarchy's behavior is back.
 - It never writes Omarchy's files; only its own entry in `shell.json` (and
   `disabledPlugins` through `omarchy plugin` when you ask it to take over
   the OSD or the notifications), Omarchy's do-not-disturb state through the

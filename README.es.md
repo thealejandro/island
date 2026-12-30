@@ -114,8 +114,9 @@ nada de Omarchy. Si lo quitas, tu escritorio queda exactamente como estaba.
     pronóstico de Omarchy.
   - Pasa el ratón por un botón para ver su nombre.
 - **Sin toggles duplicados**: con la isla en la barra (ver abajo), pasar el
-  ratón por el centro de la barra ya no muestra los indicadores inactivos de
-  Omarchy; la barra deja solo los que están activos. Configurable.
+  ratón por la barra ya no muestra los indicadores inactivos de Omarchy; la
+  barra deja solo los que están activos. Funciona también en Omarchy 4.6.
+  Configurable.
 - **Español, inglés y portugués**: sigue `LANG`, o elígelo en `shell.json`.
 - **Sigue tu tema**: cambia en vivo con `omarchy theme set` (colores, fuente
   y acento). La isla tiene esquinas redondeadas con "orejas" cóncavas que se
@@ -316,7 +317,9 @@ quita solo las claves propias de la isla.
 
 `toggles` decide dónde viven los toggles rápidos de Omarchy:
 
-- `island`: en la isla; la barra muestra solo los indicadores activos.
+- `island`: en la isla; la barra muestra solo los indicadores activos (pasar
+  el ratón nunca despliega los inactivos; se respetan `alwaysShow` y un
+  widget de indicadores en la bandeja).
 - `both`: en la isla, y la barra sigue mostrándolos todos al pasar el ratón
   por su centro (el comportamiento de Omarchy).
 - `bar`: solo en la barra; el dock de la isla mantiene las acciones y el
@@ -707,6 +710,12 @@ de darlo por hecho:
   (como `anchor: widget`) o del centro.
 - Los ajustes se guardan con `updateEntryInline` de la API de plugins, o con
   `omarchy bar set` si falta.
+- Mantener plegados los indicadores inactivos de la barra usa la API de la
+  barra antes de Omarchy 4.6. Desde la 4.6 la isla localiza el widget de
+  indicadores y baja su marca `hoverRevealHeld` en cuanto sube; si ese widget
+  cambia, los indicadores simplemente se despliegan al pasar el ratón. No
+  persiste nada: apaga la isla, o pon `toggles` en `both` o `bar`, y vuelve
+  el comportamiento de Omarchy.
 - Nunca escribe archivos de Omarchy; solo su entrada en `shell.json` (y
   `disabledPlugins` mediante `omarchy plugin` cuando le pides usar el OSD o
   las notificaciones), el estado de «no molestar» de Omarchy en el mismo

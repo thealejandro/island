@@ -599,8 +599,9 @@ Item {
   }
   // ------------------------------------------------------------- quick toggles
 
-  // Omarchy only reveals its inactive bar indicators while the pointer is on
-  // the bar's center, which the island now owns, so the island carries them.
+  // Omarchy unfolds its inactive bar indicators when the pointer rests on
+  // them (before 4.6, on the bar's center); the island keeps them folded
+  // (BarWidget.qml) and carries them itself.
   // Third-party plugins can't reach Omarchy's services directly; everything
   // goes through the same IPC and commands the indicators use.
   property bool nightLight: false

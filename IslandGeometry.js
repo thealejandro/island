@@ -76,6 +76,49 @@ function findModule(rootItem, moduleName, limit) {
   return null
 }
 
+// Every item below `rootItem` the predicate accepts, breadth-first, at most
+// `limit` visited. Unlike findModule it does not stop at the first match, and
+// the predicate decides what counts (a slot and its widget can share a
+// moduleName, so a name alone is not enough).
+function findAll(rootItem, predicate, limit) {
+  var found = []
+  if (!rootItem) return found
+  var queue = [rootItem], seen = 0, max = limit || 4000
+  while (queue.length > 0 && seen < max) {
+    var item = queue.shift()
+    seen++
+    try {
+      if (item !== rootItem && predicate(item)) found.push(item)
+      var kids = item.children
+      if (kids) for (var i = 0; i < kids.length; i++) if (kids[i]) queue.push(kids[i])
+    } catch (e) {
+      // A child torn down mid-walk; skip it.
+    }
+  }
+  return found
+}
+
+// Omarchy 4.6's indicators widget: the one that holds its inactive icons back
+// until hovered, through a plain writable `hoverRevealHeld`.
+function isIndicators(item) {
+  return item.moduleName === "omarchy.indicators" && typeof item.hoverRevealHeld === "boolean"
+}
+
+// Puts the hover reveal of an indicators widget back down, unless the user
+// asked for the icons to always show or the widget sits in the tray drawer.
+// Returns whether it wrote. Never throws: a read-only property, a binding or
+// a torn-down item just means nothing is held back.
+function retractReveal(item) {
+  try {
+    if (!item || item.hoverRevealHeld !== true) return false
+    if (item.alwaysShowIndicators === true || item.inTraySection === true) return false
+    item.hoverRevealHeld = false
+    return true
+  } catch (e) {
+    return false
+  }
+}
+
 // Along-axis center and length of `item` in its window's coordinates.
 function alongSpan(item, vertical) {
   var p = item.mapToItem(null, 0, 0)

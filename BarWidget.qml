@@ -8,13 +8,16 @@ import "IslandGeometry.js" as IslandGeometry
 // The island's foot on the bar. By default it takes no room; it exists for
 // three things:
 //
-// - The bar API: while the island carries the quick toggles, hovering the
-//   bar's center no longer reveals Omarchy's inactive indicators, so the bar
-//   keeps just the ones that are on. Omarchy's clock and weather panels clear
-//   the flag when they close, so it's put back whenever that happens. Omarchy
-//   4.6 removed that API and offers nothing in its place (the indicators
-//   reveal themselves on hover, inside their own widget), so there it does
-//   nothing; every call is guarded with typeof.
+// - Quiet indicators: while the island carries the quick toggles, hovering
+//   the bar no longer reveals Omarchy's inactive indicators, so the bar keeps
+//   just the ones that are on. Before Omarchy 4.6 that is the bar API's
+//   setCenterHoverRevealSuppressed (Omarchy's clock and weather panels clear
+//   it when they close, so it's put back whenever that happens). 4.6 removed
+//   it: the indicators widget reveals itself on hover through its own
+//   hoverRevealHeld, so there the widget is found in the bar and the flag is
+//   put down the moment it goes up (never when alwaysShow is on or the widget
+//   is in the tray). Nothing persists: without the island, or with toggles
+//   both or bar, the widget is left alone. Every call is guarded.
 // - Telling the island where to hang from: it finds Omarchy's clock on its
 //   own bar (or uses its own spot) and reports that to the service, so the
 //   island opens over the clock wherever the clock and the bar are.
@@ -35,6 +38,49 @@ BarWidget {
   visible: showIcon
   implicitWidth: showIcon ? barSize : 0
   implicitHeight: showIcon ? barSize : 0
+
+  // Omarchy 4.6+: no bar API for the reveal, so the indicators are held down
+  // by hand. The legacy API wins whenever it exists.
+  readonly property bool legacyReveal: !!bar && typeof bar.setCenterHoverRevealSuppressed === "function"
+  property var indicatorItems: []
+
+  function scanIndicators() {
+    var next = []
+    if (suppress && bar && !legacyReveal) {
+      try {
+        next = IslandGeometry.findAll(windowRoot(), IslandGeometry.isIndicators, 4000)
+      } catch (e) {
+        next = []
+      }
+    }
+    var same = next.length === indicatorItems.length
+    for (var i = 0; same && i < next.length; i++) same = next[i] === indicatorItems[i]
+    if (!same) indicatorItems = next
+  }
+
+  // The widgets are rebuilt when the bar's layout changes; a cached one that
+  // lost its size or its flag is looked for again.
+  function indicatorsStale() {
+    for (var i = 0; i < indicatorItems.length; i++) {
+      try {
+        if (typeof indicatorItems[i].hoverRevealHeld !== "boolean") return true
+      } catch (e) {
+        return true
+      }
+    }
+    return false
+  }
+
+  Instantiator {
+    model: root.indicatorItems
+    delegate: Connections {
+      required property var modelData
+      target: modelData
+      ignoreUnknownSignals: true
+      function onHoverRevealHeldChanged() { if (root.suppress) IslandGeometry.retractReveal(modelData) }
+      Component.onCompleted: if (root.suppress) IslandGeometry.retractReveal(modelData)
+    }
+  }
 
   function apply() {
     if (bar && typeof bar.setCenterHoverRevealSuppressed === "function" && suppressed !== suppress)
@@ -87,6 +133,7 @@ BarWidget {
 
   function reportAnchor() {
     if (!bar) return
+    if (suppress && !legacyReveal && (indicatorItems.length === 0 || indicatorsStale())) scanIndicators()
     var mode = service ? service.anchorMode : String(setting("anchor", "clock"))
     var name = screenName()
     var span = null, kind = ""
@@ -178,13 +225,13 @@ BarWidget {
   Connections {
     target: root.bar
     ignoreUnknownSignals: true
-    function onPositionChanged() { root.clockItem = null; root.sideItems = ({}); reportSoon.restart() }
+    function onPositionChanged() { root.clockItem = null; root.indicatorItems = []; root.sideItems = ({}); reportSoon.restart() }
     function onBarSizeChanged() { reportSoon.restart() }
-    function onLayoutConfigChanged() { root.clockItem = null; root.sideItems = ({}); reportSoon.restart() }
+    function onLayoutConfigChanged() { root.clockItem = null; root.indicatorItems = []; root.sideItems = ({}); reportSoon.restart() }
     function onShellChanged() { root.connect() }
   }
 
-  onSuppressChanged: apply()
+  onSuppressChanged: { apply(); scanIndicators() }
   onSuppressedChanged: if (suppress) apply()
   onBarChanged: { apply(); connect() }
   onSettingsChanged: reportSoon.restart()
