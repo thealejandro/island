@@ -37,6 +37,21 @@ nada de Omarchy. Si lo quitas, tu escritorio queda exactamente como estaba.
 | **Barra abajo** | |
 | ![La isla subiendo desde una barra abajo](docs/island-bar-bottom.png) | |
 
+## Isla para Windows
+
+La isla también es una app nativa para Windows 10 y 11 (x64), fuera de
+Omarchy: la canción con su carátula y controles, letra sincronizada, un
+temporizador de enfoque, y avisos de volumen, notificaciones, Bluetooth,
+batería, brillo, micrófono y cámara, y tu agenda. Un solo exe de cerca de
+1 MB que se instala para tu usuario, sin permisos de administrador.
+
+**[Descargar Island para Windows](https://github.com/thealejandro/island/releases?q=windows-v&expanded=true)**: abre la versión
+`windows-vX.Y.Z` más reciente y baja `Island-X.Y.Z-x64.exe`. La insignia
+"Latest" de GitHub se queda en el plugin de Omarchy, así que las versiones
+de Windows están en esa lista, no bajo ella. La instalación, las
+actualizaciones y todos los ajustes están en
+[desktop/README.md](desktop/README.md) (en inglés).
+
 ## Funciones
 
 - **Novedades del escritorio en Omarchy**: columna de letra junto al

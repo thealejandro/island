@@ -39,6 +39,10 @@ for a window of the QA's own).
 
 ## Download
 
+The Windows releases are
+[listed here](https://github.com/thealejandro/island/releases?q=windows-v&expanded=true): get
+`Island-X.Y.Z-x64.exe` from the newest one.
+
 Each `windows-vX.Y.Z` tag publishes a GitHub Release (never marked Latest:
 that one is the Omarchy plugin's) with `Island-X.Y.Z-x64.exe`, built by CI
 with MSVC, and `SHA256SUMS.txt`. Its provenance can be checked with
