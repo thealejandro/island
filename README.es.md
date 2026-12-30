@@ -792,7 +792,8 @@ node --test 'test/*.test.mjs'
 | `Glyph.qml`        | Icono centrado por su tinta, no por su caja            |
 | `Equalizer.qml`    | Barritas animadas mientras suena música                |
 
-Ideas y fallos, en los issues. Inspirado en
+Ideas y fallos, en los issues. Antes de abrir un pull request, lee
+[CONTRIBUTING.md](CONTRIBUTING.md) (agentes de IA: [AGENTS.md](AGENTS.md)). Inspirado en
 [Nusa](https://rama2555.github.io/nusa/) para Windows y en el notch de
 [Ambxst](https://github.com/Axenide/Ambxst); no se ha tomado código de
 ninguno.
