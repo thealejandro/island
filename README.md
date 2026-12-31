@@ -771,7 +771,8 @@ node --test 'test/*.test.mjs'
 
 What changed between versions is in [CHANGELOG.md](CHANGELOG.md).
 
-Ideas and bugs go to the issues. Inspired by
+Ideas and bugs go to the issues. Before opening a pull request, read
+[CONTRIBUTING.md](CONTRIBUTING.md) (AI agents: [AGENTS.md](AGENTS.md)). Inspired by
 [Nusa](https://rama2555.github.io/nusa/) on Windows and the notch in
 [Ambxst](https://github.com/Axenide/Ambxst); no code is taken from either.
 
