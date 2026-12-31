@@ -38,6 +38,20 @@ as it was.
 | **Bar at the bottom** | |
 | ![The island rising from a bar at the bottom](docs/island-bar-bottom.png) | |
 
+## Island for Windows
+
+The island is also a native app for Windows 10 and 11 (x64), outside
+Omarchy: the song with its cover and controls, synced lyrics, a focus timer,
+and glances for the volume, notifications, Bluetooth, the battery, the
+brightness, the microphone and camera, and your agenda. One exe of about
+1 MB that installs for your user, with no admin rights.
+
+**[Download Island for Windows](https://github.com/thealejandro/island/releases?q=windows-v&expanded=true)**: open the newest
+`windows-vX.Y.Z` release and get `Island-X.Y.Z-x64.exe`. GitHub's "Latest"
+badge stays on the Omarchy plugin, so the Windows releases are in that list,
+not under it. Installing, updating and every setting are in
+[desktop/README.md](desktop/README.md).
+
 ## Features
 
 - **Desktop additions on Omarchy**: a scrolling lyrics column beside the
