@@ -73,7 +73,15 @@
       "focusMinutes": 25,
       "breakMinutes": 5,
       "longBreakMinutes": 15,
-      "longBreakEvery": 4
+      "longBreakEvery": 4,
+      "floating": false,
+      "statusStrip": false,
+      "statusSurface": "bar",
+      "statusOrder": "wifi speed bluetooth clock alerts volume caps battery",
+      "statusSpeed": "transfer",
+      "statusFullscreen": "all",
+      "statusPreview": "normal",
+      "statusPrivate": ""
     },
     "schema": [
       {
@@ -162,6 +170,7 @@
         "options": [
           "pin",
           "calendar",
+          "notifications",
           "omarchy"
         ],
         "defaultValue": "calendar"
@@ -523,6 +532,75 @@
         "max": 8,
         "step": 1,
         "defaultValue": 4
+      },
+      {
+        "key": "floating",
+        "type": "boolean",
+        "label": "Floating island",
+        "defaultValue": false
+      },
+      {
+        "key": "statusStrip",
+        "type": "boolean",
+        "label": "Status indicators",
+        "defaultValue": false
+      },
+      {
+        "key": "statusSurface",
+        "type": "enum",
+        "options": [
+          "bar",
+          "black",
+          "glass"
+        ],
+        "label": "Indicator surface",
+        "defaultValue": "bar"
+      },
+      {
+        "key": "statusOrder",
+        "type": "string",
+        "label": "Indicator order",
+        "defaultValue": "wifi speed bluetooth clock alerts volume caps battery"
+      },
+      {
+        "key": "statusSpeed",
+        "type": "enum",
+        "options": [
+          "always",
+          "transfer",
+          "hover"
+        ],
+        "label": "Download speed",
+        "defaultValue": "transfer"
+      },
+      {
+        "key": "statusFullscreen",
+        "type": "enum",
+        "options": [
+          "all",
+          "critical",
+          "off"
+        ],
+        "label": "Fullscreen peeks",
+        "defaultValue": "all"
+      },
+      {
+        "key": "statusPreview",
+        "type": "enum",
+        "options": [
+          "normal",
+          "icon",
+          "app",
+          "custom"
+        ],
+        "label": "Notification preview",
+        "defaultValue": "normal"
+      },
+      {
+        "key": "statusPrivate",
+        "type": "string",
+        "label": "Icon-only apps",
+        "defaultValue": ""
       }
     ]
   }

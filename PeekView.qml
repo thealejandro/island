@@ -38,7 +38,10 @@ Row {
   readonly property int more: kind === "notification" ? island.notify.burst + island.notify.queue.length : 0
   readonly property int thumbSize: Style.space(22)
 
-  readonly property string noteText: !note ? ""
+  readonly property string preview: island.cfg.statusPreview !== "custom" ? island.cfg.statusPreview
+    : island.cfg.statusPrivate.split(",").some(name => name.trim() === note?.app) ? "icon" : "app"
+  readonly property string noteText: !note || preview === "icon" ? ""
+    : preview === "app" ? note.app
     : (note.summary || note.app) + (island.cfg.notifyBody && note.body
       ? "  ·  " + note.body.replace(/\s*\n\s*/g, "  ") : "")
 
@@ -48,9 +51,16 @@ Row {
   // A new notification slides in from just above, short and light.
   property real enter: 1
   onNoteChanged: if (note && island.animate) { enter = 0; enterAnim.restart() }
-  NumberAnimation { id: enterAnim; target: root; property: "enter"; to: 1; duration: 220; easing.type: Easing.OutCubic }
+  Component.onCompleted: if (note && island.animate) { enter = 0; enterAnim.restart() }
+  NumberAnimation { id: enterAnim; target: root; property: "enter"; to: 1; duration: Style.duration(165); easing.type: Easing.Bezier; easing.bezierCurve: [0.18, 0.86, 0.26, 1, 1, 1] }
   opacity: kind === "notification" ? enter : 1
-  transform: Translate { y: root.kind === "notification" ? (1 - root.enter) * -Style.space(6) : 0 }
+  transform: [
+    Translate { y: root.kind === "notification" ? (1 - root.enter) * -Style.space(6) : 0 },
+    Scale {
+      origin.x: root.width / 2
+      yScale: root.note ? 0.95 + 0.05 * root.enter : 1
+    }
+  ]
 
   Rectangle {
     anchors.verticalCenter: parent.verticalCenter
@@ -119,6 +129,7 @@ Row {
 
   Text {
     anchors.verticalCenter: parent.verticalCenter
+    visible: !root.note || root.preview !== "icon"
     width: root.hasCover ? Style.space(300)
       : Math.min(implicitWidth, Style.space(root.kind === "notification" ? 360 : 320))
     elide: Text.ElideRight

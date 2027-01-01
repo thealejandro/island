@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 
-// The live notifications of one app: a header with its icon, name and count
+// The notifications of one app: a header with its icon, name and count
 // (fold it, or close them all), then its cards. Folded, only the newest
 // shows.
 Column {
@@ -17,6 +17,15 @@ Column {
   readonly property int count: group ? group.rows.length : 0
   readonly property color textColor: Commons.Color.bar.text
 
+  function recordVisible(top, height) {
+    for (let i = 0; i < cards.count; i++) {
+      const card = cards.itemAt(i)
+      if (!card || card.row.read) continue
+      const overlap = Math.min(card.y + card.height, top + height) - Math.max(card.y, top)
+      if (overlap >= Math.min(card.height, height) / 2) island.notify.seen[card.row.key] = true
+    }
+  }
+
   spacing: Style.spacing.sm
 
   Item {
@@ -26,8 +35,9 @@ Column {
 
     Row {
       anchors.left: parent.left
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.right: buttons.left
       spacing: Style.spacing.md
+      anchors.verticalCenter: parent.verticalCenter
       NotificationIcon {
         anchors.verticalCenter: parent.verticalCenter
         row: root.group.rows[0]
@@ -35,7 +45,11 @@ Column {
       }
       Text {
         anchors.verticalCenter: parent.verticalCenter
-        text: root.group.app + "  " + root.count
+        width: Math.max(0, parent.width - Style.space(16) - parent.spacing)
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        text: root.group.app + "  ·  " + root.count
+          + (root.group.unread ? "  ·  " + root.island.tr("nt_unread", root.group.unread) : "")
         color: Util.alpha(root.textColor, 0.72)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -43,6 +57,7 @@ Column {
       }
     }
     Row {
+      id: buttons
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       spacing: Style.spacing.xs
@@ -54,6 +69,7 @@ Column {
         onClicked: root.foldToggled()
       }
       IslandButton {
+        visible: root.group.rows.some(r => r.live)
         glyph: "󰅖"
         label: root.island.tr("a11y_closeGroup")
         size: Style.space(22)
@@ -64,6 +80,7 @@ Column {
   }
 
   Repeater {
+    id: cards
     model: root.folded ? root.group.rows.slice(0, 1) : root.group.rows
     NotificationCard {
       required property var modelData

@@ -33,7 +33,7 @@ Column {
     width: parent.width
     height: tabs.height
     opacity: root.shown ? 1 : 0
-    Behavior on opacity { enabled: root.island.animate; NumberAnimation { duration: 260 } }
+    Behavior on opacity { enabled: root.island.animate; NumberAnimation { duration: Style.duration(110) } }
 
     Text {
       anchors.left: parent.left
@@ -62,7 +62,9 @@ Column {
   Flickable {
     id: flick
     width: parent.width
-    height: Math.min(content.height, Math.max(0, root.maxHeight - header.height - root.spacing))
+    readonly property real available: Math.max(0, root.maxHeight - header.height - root.spacing)
+    readonly property real listHeight: Math.min(available, Style.space(360))
+    height: root.page === "notifications" ? listHeight : Math.min(content.height, available)
     contentWidth: width
     contentHeight: content.height
     clip: contentHeight > height
@@ -105,7 +107,9 @@ Column {
           if (!file) { setSource(""); return }
           var url = Qt.resolvedUrl(file)
           if (String(source) === String(url)) return
-          setSource(String(url), { "island": root.island })
+          const props = { island: root.island }
+          if (root.page === "notifications") props.viewportHeight = Qt.binding(() => flick.listHeight)
+          setSource(String(url), props)
         }
         // Own the source lifecycle instead of toggling active: an automatic
         // reactivation can construct a page without its required host.
